@@ -234,6 +234,18 @@ class MouvementsDupliquerGroupeIn(BaseModel):
     nouvelle_heure: time | None = None
 
 
+class MouvementsPrixGroupeIn(BaseModel):
+    """Modification groupée du prix pour une sélection de mouvements."""
+    ids: list[int]
+    nouveau_prix: float = Field(ge=0)
+
+
+class MouvementsPrixGroupeOut(BaseModel):
+    modifies: int
+    ignores_factures: list[int] = []
+    ignores_offerts: list[int] = []
+
+
 # ---------- Mouvements Location (indépendants de la facturation) ----------
 class MouvementLocationBase(BaseModel):
     date: date

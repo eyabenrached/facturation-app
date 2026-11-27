@@ -175,6 +175,36 @@ def dupliquer_groupe(payload: schemas.MouvementsDupliquerGroupeIn, db: Session =
     return nouveaux
 
 
+@router.post("/modifier-prix-groupe", response_model=schemas.MouvementsPrixGroupeOut, dependencies=[Depends(exiger_utilisateur_connecte)])
+def modifier_prix_groupe(payload: schemas.MouvementsPrixGroupeIn, db: Session = Depends(get_db)):
+    """Applique un même prix à une sélection de mouvements.
+    Les mouvements déjà facturés et les mouvements offerts (prix = 0) sont ignorés.
+    Le tarif client appris n'est pas modifié : seul le prix des mouvements change."""
+    if not payload.ids:
+        raise HTTPException(400, "Aucun mouvement sélectionné.")
+
+    objs = db.query(models.Mouvement).filter(models.Mouvement.id.in_(payload.ids)).all()
+    manquants = set(payload.ids) - {o.id for o in objs}
+    if manquants:
+        raise HTTPException(404, f"Mouvement(s) introuvable(s) : {sorted(manquants)}")
+
+    factures, offerts, modifies = [], [], 0
+    for obj in objs:
+        if obj.facture_id is not None:
+            factures.append(obj.id)
+            continue
+        if obj.offert:
+            offerts.append(obj.id)
+            continue
+        obj.prix_applique = payload.nouveau_prix
+        # Un prix saisi à la main sur un remplacement de véhicule devient un prix négocié.
+        if obj.type_vehicule_demande is not None:
+            obj.mode_prix_remplacement = "manuel"
+        modifies += 1
+    db.commit()
+    return schemas.MouvementsPrixGroupeOut(modifies=modifies, ignores_factures=factures, ignores_offerts=offerts)
+
+
 @router.put("/{mouvement_id}", response_model=schemas.MouvementOut, dependencies=[Depends(exiger_utilisateur_connecte)])
 def modifier_mouvement(mouvement_id: int, payload: schemas.MouvementCreate, db: Session = Depends(get_db)):
     obj = db.query(models.Mouvement).get(mouvement_id)

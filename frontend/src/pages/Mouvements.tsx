@@ -105,6 +105,9 @@ export default function Mouvements() {
   const [nouvelleDateGroupe, setNouvelleDateGroupe] = useState("");
   const [nouvelleHeureGroupe, setNouvelleHeureGroupe] = useState("");
   const [erreurDateGroupe, setErreurDateGroupe] = useState("");
+  const [modalPrixGroupeOuvert, setModalPrixGroupeOuvert] = useState(false);
+  const [nouveauPrixGroupe, setNouveauPrixGroupe] = useState("");
+  const [erreurPrixGroupe, setErreurPrixGroupe] = useState("");
 
   // Blocage global (admin) de la fonctionnalité de sélection groupée
   const [parametres, setParametres] = useState<Parametres | null>(null);
@@ -467,6 +470,40 @@ export default function Mouvements() {
     }
   }
 
+  function ouvrirModalPrixGroupe() {
+    setNouveauPrixGroupe("");
+    setErreurPrixGroupe("");
+    setModalPrixGroupeOuvert(true);
+  }
+
+  async function appliquerPrixGroupe() {
+    setErreurPrixGroupe("");
+    const prix = Number(nouveauPrixGroupe);
+    if (nouveauPrixGroupe === "" || Number.isNaN(prix) || prix < 0) {
+      setErreurPrixGroupe("Veuillez saisir un prix valide.");
+      return;
+    }
+    try {
+      const res = await api.post<{ modifies: number; ignores_factures: number[]; ignores_offerts: number[] }>(
+        "/mouvements/modifier-prix-groupe",
+        { ids: Array.from(selectionnes), nouveau_prix: prix }
+      );
+      setModalPrixGroupeOuvert(false);
+      setModeSelection(false);
+      setSelectionnes(new Set());
+      chargerMouvements();
+      const ignores = res.ignores_factures.length + res.ignores_offerts.length;
+      if (ignores > 0) {
+        alert(
+          `${res.modifies} mouvement(s) modifié(s). ${ignores} ignoré(s) : ` +
+          `${res.ignores_factures.length} déjà facturé(s), ${res.ignores_offerts.length} offert(s).`
+        );
+      }
+    } catch (e) {
+      setErreurPrixGroupe((e as Error).message);
+    }
+  }
+
   return (
     <div>
       <div className="page-header">
@@ -475,6 +512,11 @@ export default function Mouvements() {
           {selectionAutorisee && modeSelection && selectionnes.size > 0 && (
             <button className="btn" onClick={ouvrirModalDateGroupe}>
               Dupliquer à une nouvelle date ({selectionnes.size} sélectionné{selectionnes.size > 1 ? "s" : ""})
+            </button>
+          )}
+          {selectionAutorisee && modeSelection && selectionnes.size > 0 && prixManuelPossible && (
+            <button className="btn" onClick={ouvrirModalPrixGroupe}>
+              Modifier le prix ({selectionnes.size} sélectionné{selectionnes.size > 1 ? "s" : ""})
             </button>
           )}
           {selectionAutorisee && (
@@ -917,6 +959,40 @@ export default function Mouvements() {
           <div className="form-actions">
             <button className="btn secondary" onClick={() => setModalMvtOuvert(false)}>Annuler</button>
             <button className="btn" onClick={() => enregistrerMouvement()}>Enregistrer</button>
+          </div>
+        </Modal>
+      )}
+
+      {/* Modal : modification groupée du prix des mouvements sélectionnés */}
+      {modalPrixGroupeOuvert && (
+        <Modal
+          title={`Modifier le prix de ${selectionnes.size} mouvement${selectionnes.size > 1 ? "s" : ""}`}
+          onClose={() => setModalPrixGroupeOuvert(false)}
+        >
+          {erreurPrixGroupe && <p className="error-msg">{erreurPrixGroupe}</p>}
+          <p style={{ marginBottom: "0.75rem", color: "var(--text-muted, #666)" }}>
+            Le même prix sera appliqué à tous les mouvements sélectionnés. Les mouvements déjà facturés
+            et les mouvements offerts sont ignorés.
+          </p>
+          <div className="form-field" style={{ marginBottom: "1rem" }}>
+            <label>Nouveau prix (TND)</label>
+            <input
+              type="number"
+              min="0"
+              step="any"
+              list="liste-prix-groupe"
+              value={nouveauPrixGroupe}
+              onChange={(e) => setNouveauPrixGroupe(e.target.value)}
+            />
+            <datalist id="liste-prix-groupe">
+              {LISTE_PRIX.map((p) => (
+                <option key={p} value={p} />
+              ))}
+            </datalist>
+          </div>
+          <div className="form-actions">
+            <button className="btn secondary" onClick={() => setModalPrixGroupeOuvert(false)}>Annuler</button>
+            <button className="btn" onClick={appliquerPrixGroupe}>Appliquer</button>
           </div>
         </Modal>
       )}
