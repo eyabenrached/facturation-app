@@ -381,16 +381,26 @@ def _type_facture(m):
     return fourni, None
 
 
+def _titre_jours(debut, fin) -> str:
+    """« LE 26/10/2026 » ou « DU 28/10 AU 30/10/2026 »."""
+    if debut == fin:
+        return f"LE {_fmt_date(debut)}"
+    d1 = debut.strftime("%d/%m") if debut.year == fin.year else _fmt_date(debut)
+    return f"DU {d1} AU {_fmt_date(fin)}"
+
+
 def _recap_rows(facture, styles):
-    """Une ligne par départ (heure), par type de véhicule et par prix unitaire.
-    Exemple : « 14 × Mini bus à 120 » ; « 5 × Mini bus à 100 » ; « 5 × Microbus à 80 »."""
-    groupes = {}
+    """Lignes du récapitulatif, regroupées par jour : un intitulé « LE 26/10/2026 » puis une ligne par
+    départ (heure), type de véhicule et prix unitaire. Les jours consécutifs ayant exactement la même
+    composition sont fusionnés (« DU 28/10 AU 30/10/2026 »).
+    Retourne (lignes, indices des lignes d'intitulé de jour)."""
+    par_jour = {}
     for m in facture.mouvements:
         offert = bool(getattr(m, "offert", False))
         type_val, fourni = _type_facture(m)
         prix = 0.0 if offert else round(_prix_mouvement(m), 3)
         cle = (m.heure, type_val or "", prix, offert)
-        g = groupes.setdefault(cle, {"nb": 0, "remplaces": {}})
+        g = par_jour.setdefault(m.date, {}).setdefault(cle, {"nb": 0, "remplaces": {}})
         g["nb"] += 1
         if fourni:
             g["remplaces"][fourni] = g["remplaces"].get(fourni, 0) + 1
@@ -399,34 +409,65 @@ def _recap_rows(facture, styles):
         heure, type_val, prix, offert = cle
         return (heure, offert, LABELS_TYPE_VEHICULE.get(type_val, type_val or "zzz"), -prix)
 
-    rows = []
-    for cle in sorted(groupes, key=ordre):
-        heure, type_val, prix, offert = cle
-        g = groupes[cle]
-        nb = g["nb"]
-        heure_txt = heure.strftime("%Hh%M")
-        label_type = LABELS_TYPE_VEHICULE.get(type_val, type_val) if type_val else "Véhicule non précisé"
-        mentions = ""
-        if offert:
-            mentions += "<br/><i>Véhicule offert (geste commercial)</i>"
-        for fourni, n in sorted(g["remplaces"].items()):
-            mentions += f"<br/><i>dont {n} remplacé(s) par {LABELS_TYPE_VEHICULE.get(fourni, fourni)}</i>"
-        rows.append([
-            Paragraph(f"<b>Départ {heure_txt} — {_safe(label_type)}</b>{mentions}", styles["table_cell"]),
-            Paragraph(heure_txt, styles["table_cell_center"]),
-            Paragraph(str(nb), styles["table_cell_center"]),
-            Paragraph("Offert" if offert else _fmt_money(prix), styles["table_cell_right"]),
-            Paragraph(_fmt_money(prix * nb), styles["table_cell_right_bold"]),
-        ])
-    return rows
+    runs = []
+    for jour in sorted(par_jour):
+        groupes = par_jour[jour]
+        lignes = [
+            (cle, groupes[cle]["nb"], tuple(sorted(groupes[cle]["remplaces"].items())))
+            for cle in sorted(groupes, key=ordre)
+        ]
+        if runs and runs[-1]["lignes"] == lignes and jour - runs[-1]["fin"] == timedelta(days=1):
+            runs[-1]["fin"] = jour
+            runs[-1]["nb_jours"] += 1
+        else:
+            runs.append({"debut": jour, "fin": jour, "nb_jours": 1, "lignes": lignes})
+
+    rows, titres = [], []
+    for run in runs:
+        nj = run["nb_jours"]
+        titres.append(len(rows))
+        rows.append([Paragraph(_titre_jours(run["debut"], run["fin"]), styles["summary_title"]), "", "", "", ""])
+        for (heure, type_val, prix, offert), nb_jour, remplaces in run["lignes"]:
+            nb = nb_jour * nj
+            heure_txt = heure.strftime("%Hh%M")
+            label_type = LABELS_TYPE_VEHICULE.get(type_val, type_val) if type_val else "Véhicule non précisé"
+            mentions = ""
+            if nj > 1:
+                mentions += f"<br/><i>{nb_jour} par jour × {nj} jours</i>"
+            if offert:
+                mentions += "<br/><i>Véhicule offert (geste commercial)</i>"
+            for fourni, n in remplaces:
+                mentions += f"<br/><i>dont {n * nj} remplacé(s) par {LABELS_TYPE_VEHICULE.get(fourni, fourni)}</i>"
+            rows.append([
+                Paragraph(f"<b>Départ {heure_txt} — {_safe(label_type)}</b>{mentions}", styles["table_cell"]),
+                Paragraph(heure_txt, styles["table_cell_center"]),
+                Paragraph(str(nb), styles["table_cell_center"]),
+                Paragraph("Offert" if offert else _fmt_money(prix), styles["table_cell_right"]),
+                Paragraph(_fmt_money(prix * nb), styles["table_cell_right_bold"]),
+            ])
+    return rows, titres
+
+
+def _titre_prestation(facture, styles):
+    """Texte ajouté au-dessus du tableau : TRANSPORT DU PERSONNEL / du … au … / SOIT :"""
+    service = _env("INVOICE_SERVICE_LABEL", "Transport du personnel")
+    d1, d2 = facture.date_debut, facture.date_fin
+    debut = d1.strftime("%d/%m") if d1.year == d2.year else _fmt_date(d1)
+    return KeepTogether([
+        Paragraph(_safe(service).upper(), styles["info_label"]),
+        Paragraph(f"du {debut} au {_fmt_date(d2)}", styles["info_value"]),
+        Paragraph("SOIT :", styles["info_label"]),
+        Spacer(1, 1.5 * mm),
+    ])
 
 
 def _table_facture(facture, recap: bool, styles):
     if recap:
         headers = ["DÉSIGNATION", "SHIFT / PÉRIODE", "NB NAVETTES", "PRIX UNIT. (DT)", "MONTANT (DT)"]
-        rows = _recap_rows(facture, styles)
+        rows, titres = _recap_rows(facture, styles)
         widths = [68 * mm, 22 * mm, 26 * mm, 29 * mm, 29 * mm]
     else:
+        titres = []
         headers = ["DATE", "HEURE", "CIRCUIT", "VÉHICULE", "PRIX (DT)"]
         rows = _detail_rows(facture, styles)
         widths = [22 * mm, 18 * mm, 63 * mm, 34 * mm, 37 * mm]
@@ -449,6 +490,11 @@ def _table_facture(facture, recap: bool, styles):
         ("TOPPADDING", (0, 1), (-1, -1), (1.8 if recap else 3) * mm),
         ("BOTTOMPADDING", (0, 1), (-1, -1), (1.8 if recap else 3) * mm),
     ]))
+    for r in titres:  # intitulés de jour (texte « LE 26/10/2026 ») sur toute la largeur
+        table.setStyle(TableStyle([
+            ("SPAN", (0, r + 1), (-1, r + 1)),
+            ("BACKGROUND", (0, r + 1), (-1, r + 1), BLUE_SOFT),
+        ]))
     return table
 
 
@@ -631,6 +677,7 @@ def _build_invoice_pdf(facture: models.Facture, *, recap: bool) -> bytes:
         Spacer(1, 1.5 * mm),
         _client_info(facture, styles),
         Spacer(1, 3.5 * mm),
+        _titre_prestation(facture, styles),
         _table_facture(facture, recap=recap, styles=styles),
         Spacer(1, 3.5 * mm),
         KeepTogether([
