@@ -381,27 +381,27 @@ def _type_facture(m):
     return fourni, None
 
 
-def _titre_jours(debut, fin) -> str:
-    """« LE 26/10/2026 » ou « DU 28/10 AU 30/10/2026 »."""
-    if debut == fin:
-        return f"LE {_fmt_date(debut)}"
+def _titre_semaine(debut, fin) -> str:
+    """« SEMAINE DU 26/10 AU 01/11/2026 » (l'année n'est répétée que si elle change)."""
     d1 = debut.strftime("%d/%m") if debut.year == fin.year else _fmt_date(debut)
-    return f"DU {d1} AU {_fmt_date(fin)}"
+    return f"SEMAINE DU {d1} AU {_fmt_date(fin)}"
 
 
 def _recap_rows(facture, styles):
-    """Lignes du récapitulatif, regroupées par jour : un intitulé « LE 26/10/2026 » puis une ligne par
-    départ (heure), type de véhicule et prix unitaire. Les jours consécutifs ayant exactement la même
-    composition sont fusionnés (« DU 28/10 AU 30/10/2026 »).
-    Retourne (lignes, indices des lignes d'intitulé de jour)."""
-    par_jour = {}
+    """Lignes du récapitulatif regroupées par semaine (lundi → dimanche, bornée à la période de la
+    facture) : un intitulé « SEMAINE DU 26/10 AU 01/11/2026 » puis une ligne par départ (heure),
+    type de véhicule et prix unitaire, avec le total de la semaine.
+    Retourne (lignes, indices des lignes d'intitulé de semaine)."""
+    semaines = {}
     for m in facture.mouvements:
+        lundi = m.date - timedelta(days=m.date.weekday())
         offert = bool(getattr(m, "offert", False))
         type_val, fourni = _type_facture(m)
         prix = 0.0 if offert else round(_prix_mouvement(m), 3)
         cle = (m.heure, type_val or "", prix, offert)
-        g = par_jour.setdefault(m.date, {}).setdefault(cle, {"nb": 0, "remplaces": {}})
+        g = semaines.setdefault(lundi, {}).setdefault(cle, {"nb": 0, "jours": set(), "remplaces": {}})
         g["nb"] += 1
+        g["jours"].add(m.date)
         if fourni:
             g["remplaces"][fourni] = g["remplaces"].get(fourni, 0) + 1
 
@@ -409,35 +409,24 @@ def _recap_rows(facture, styles):
         heure, type_val, prix, offert = cle
         return (heure, offert, LABELS_TYPE_VEHICULE.get(type_val, type_val or "zzz"), -prix)
 
-    runs = []
-    for jour in sorted(par_jour):
-        groupes = par_jour[jour]
-        lignes = [
-            (cle, groupes[cle]["nb"], tuple(sorted(groupes[cle]["remplaces"].items())))
-            for cle in sorted(groupes, key=ordre)
-        ]
-        if runs and runs[-1]["lignes"] == lignes and jour - runs[-1]["fin"] == timedelta(days=1):
-            runs[-1]["fin"] = jour
-            runs[-1]["nb_jours"] += 1
-        else:
-            runs.append({"debut": jour, "fin": jour, "nb_jours": 1, "lignes": lignes})
-
     rows, titres = [], []
-    for run in runs:
-        nj = run["nb_jours"]
+    for lundi in sorted(semaines):
+        debut = max(lundi, facture.date_debut)
+        fin = min(lundi + timedelta(days=6), facture.date_fin)
         titres.append(len(rows))
-        rows.append([Paragraph(_titre_jours(run["debut"], run["fin"]), styles["summary_title"]), "", "", "", ""])
-        for (heure, type_val, prix, offert), nb_jour, remplaces in run["lignes"]:
-            nb = nb_jour * nj
+        rows.append([Paragraph(_titre_semaine(debut, fin), styles["summary_title"]), "", "", "", ""])
+        groupes = semaines[lundi]
+        for cle in sorted(groupes, key=ordre):
+            heure, type_val, prix, offert = cle
+            g = groupes[cle]
+            nb = g["nb"]
             heure_txt = heure.strftime("%Hh%M")
             label_type = LABELS_TYPE_VEHICULE.get(type_val, type_val) if type_val else "Véhicule non précisé"
-            mentions = ""
-            if nj > 1:
-                mentions += f"<br/><i>{nb_jour} par jour × {nj} jours</i>"
+            mentions = f"<br/><i>sur {len(g['jours'])} jour(s)</i>"
             if offert:
                 mentions += "<br/><i>Véhicule offert (geste commercial)</i>"
-            for fourni, n in remplaces:
-                mentions += f"<br/><i>dont {n * nj} remplacé(s) par {LABELS_TYPE_VEHICULE.get(fourni, fourni)}</i>"
+            for fourni, n in sorted(g["remplaces"].items()):
+                mentions += f"<br/><i>dont {n} remplacé(s) par {LABELS_TYPE_VEHICULE.get(fourni, fourni)}</i>"
             rows.append([
                 Paragraph(f"<b>Départ {heure_txt} — {_safe(label_type)}</b>{mentions}", styles["table_cell"]),
                 Paragraph(heure_txt, styles["table_cell_center"]),
