@@ -104,6 +104,15 @@ export interface Mouvement {
   transporteur?: Agence;
 }
 
+/** Groupe de mouvements (hors offerts) ayant la même date + client + circuit + heure. */
+export interface MouvementsDoublonsGroupe {
+  date: string;
+  heure: string;
+  client_id: number;
+  circuit_id: number;
+  mouvements: Mouvement[];
+}
+
 export interface MouvementLocation {
   id: number;
   date: string;

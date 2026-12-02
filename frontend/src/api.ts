@@ -11,6 +11,17 @@ function getToken(): string | null {
   return localStorage.getItem("token");
 }
 
+/** Erreur HTTP de l'API ; `code` vaut "doublon" pour un 409 de détection de doublon. */
+export class ApiError extends Error {
+  status: number;
+  code?: string;
+  constructor(message: string, status: number, code?: string) {
+    super(message);
+    this.status = status;
+    this.code = code;
+  }
+}
+
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const token = getToken();
   const headers: Record<string, string> = { "Content-Type": "application/json" };
@@ -27,13 +38,19 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
 
   if (!res.ok) {
     let detail = res.statusText;
+    let code: string | undefined;
     try {
       const data = await res.json();
-      detail = data.detail || detail;
+      if (data.detail && typeof data.detail === "object" && !Array.isArray(data.detail)) {
+        detail = data.detail.message || detail;
+        code = data.detail.code;
+      } else {
+        detail = data.detail || detail;
+      }
     } catch {
       /* ignore */
     }
-    throw new Error(detail);
+    throw new ApiError(detail, res.status, code);
   }
   if (res.status === 204) return undefined as T;
   return res.json();

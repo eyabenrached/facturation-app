@@ -211,6 +211,8 @@ class MouvementBase(BaseModel):
 class MouvementCreate(MouvementBase):
     """prix_applique est calculé côté serveur si non fourni."""
     prix_applique: float | None = None
+    # Doublon (même date + client + circuit + heure) : True pour enregistrer malgré l'avertissement.
+    forcer: bool = False
 
 
 class MouvementOut(MouvementBase):
@@ -232,12 +234,23 @@ class MouvementsDupliquerGroupeIn(BaseModel):
     # Optionnelle : si fournie, remplace l'heure de toutes les copies ;
     # sinon chaque copie garde l'heure du mouvement d'origine.
     nouvelle_heure: time | None = None
+    # True pour créer les copies même si certaines tombent sur un doublon (avertissement ignoré).
+    forcer: bool = False
 
 
 class MouvementsPrixGroupeIn(BaseModel):
     """Modification groupée du prix pour une sélection de mouvements."""
     ids: list[int]
     nouveau_prix: float = Field(ge=0)
+
+
+class MouvementsDoublonsGroupeOut(BaseModel):
+    """Groupe de mouvements non offerts partageant la même date + client + circuit + heure."""
+    date: date
+    heure: time
+    client_id: int
+    circuit_id: int
+    mouvements: list[MouvementOut]
 
 
 class MouvementsPrixGroupeOut(BaseModel):

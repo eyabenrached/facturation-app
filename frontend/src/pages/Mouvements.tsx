@@ -1,6 +1,6 @@
 import { useEffect, useState, useRef } from "react";
-import { api } from "../api";
-import { Mouvement, Client, Circuit, Chauffeur, Vehicule, Agence, Parametres, TarifClient, TypeVehicule, ModePrixRemplacement, LABELS_TYPE_VEHICULE } from "../types";
+import { api, ApiError } from "../api";
+import { Mouvement, Client, Circuit, Chauffeur, Vehicule, Agence, Parametres, TarifClient, MouvementsDoublonsGroupe, TypeVehicule, ModePrixRemplacement, LABELS_TYPE_VEHICULE } from "../types";
 import { DataTable } from "../components/DataTable";
 import { Modal } from "../components/Modal";
 import { RecapTransporteurs } from "../components/RecapTransporteurs";
@@ -105,6 +105,11 @@ export default function Mouvements() {
   const [nouvelleDateGroupe, setNouvelleDateGroupe] = useState("");
   const [nouvelleHeureGroupe, setNouvelleHeureGroupe] = useState("");
   const [erreurDateGroupe, setErreurDateGroupe] = useState("");
+  // Écran « Doublons suspects » (même date + client + circuit + heure)
+  const [modalDoublonsOuvert, setModalDoublonsOuvert] = useState(false);
+  const [groupesDoublons, setGroupesDoublons] = useState<MouvementsDoublonsGroupe[]>([]);
+  const [chargementDoublons, setChargementDoublons] = useState(false);
+  const [erreurDoublons, setErreurDoublons] = useState("");
   const [modalPrixGroupeOuvert, setModalPrixGroupeOuvert] = useState(false);
   const [nouveauPrixGroupe, setNouveauPrixGroupe] = useState("");
   const [erreurPrixGroupe, setErreurPrixGroupe] = useState("");
@@ -369,7 +374,7 @@ export default function Mouvements() {
       ? formMvt.nb_personnes - vehiculeChoisi.nb_places
       : 0;
 
-  async function enregistrerMouvement(ajouterOffert = false) {
+  async function enregistrerMouvement(ajouterOffert = false, forcer = false) {
     setErreurMvt("");
     const prixFinal = formMvt.offert ? 0 : prixSuggere;
     if (prixFinal === null) {
@@ -384,6 +389,7 @@ export default function Mouvements() {
         ...formMvt,
         nb_personnes: manque && vehiculeChoisi?.nb_places ? vehiculeChoisi.nb_places : formMvt.nb_personnes,
         prix_applique: prixFinal,
+        forcer,
       };
       if (mouvementEnEdition) {
         await api.put(`/mouvements/${mouvementEnEdition.id}`, donnees);
@@ -400,6 +406,13 @@ export default function Mouvements() {
       }
       setModalMvtOuvert(false);
     } catch (e) {
+      // Doublon (même date + client + circuit + heure) : avertissement, l'utilisateur peut forcer.
+      if (e instanceof ApiError && e.code === "doublon") {
+        if (confirm(`${e.message}\n\nEnregistrer quand même ?`)) {
+          return enregistrerMouvement(ajouterOffert, true);
+        }
+        return;
+      }
       setErreurMvt((e as Error).message);
     }
   }
@@ -449,7 +462,7 @@ export default function Mouvements() {
     setModalDateGroupeOuvert(true);
   }
 
-  async function appliquerDateGroupe() {
+  async function appliquerDateGroupe(forcer = false) {
     setErreurDateGroupe("");
     if (!nouvelleDateGroupe) {
       setErreurDateGroupe("Veuillez choisir une date.");
@@ -460,13 +473,52 @@ export default function Mouvements() {
         ids: Array.from(selectionnes),
         nouvelle_date: nouvelleDateGroupe,
         ...(nouvelleHeureGroupe ? { nouvelle_heure: nouvelleHeureGroupe } : {}),
+        forcer,
       });
       setModalDateGroupeOuvert(false);
       setModeSelection(false);
       setSelectionnes(new Set());
       chargerMouvements();
     } catch (e) {
+      if (e instanceof ApiError && e.code === "doublon") {
+        if (confirm(`${e.message}\n\nDupliquer quand même ?`)) {
+          return appliquerDateGroupe(true);
+        }
+        return;
+      }
       setErreurDateGroupe((e as Error).message);
+    }
+  }
+
+  // ---------- Doublons suspects ----------
+  async function chargerDoublons() {
+    setChargementDoublons(true);
+    setErreurDoublons("");
+    try {
+      const params = new URLSearchParams();
+      if (dateDu) params.set("date_du", dateDu);
+      if (dateAu) params.set("date_au", dateAu);
+      setGroupesDoublons(await api.get<MouvementsDoublonsGroupe[]>(`/mouvements/doublons?${params.toString()}`));
+    } catch (e) {
+      setErreurDoublons((e as Error).message);
+    } finally {
+      setChargementDoublons(false);
+    }
+  }
+
+  function ouvrirDoublons() {
+    setModalDoublonsOuvert(true);
+    chargerDoublons();
+  }
+
+  async function supprimerDoublon(m: Mouvement) {
+    if (!confirm("Supprimer ce mouvement ?")) return;
+    try {
+      await api.delete(`/mouvements/${m.id}`);
+      await chargerDoublons();
+      chargerMouvements();
+    } catch (e) {
+      setErreurDoublons((e as Error).message);
     }
   }
 
@@ -560,6 +612,7 @@ export default function Mouvements() {
               {prixAutoActif ? "🔒 Bloquer tarifs auto" : "🔓 Débloquer tarifs auto"}
             </button>
           )}
+          <button className="btn secondary" onClick={ouvrirDoublons}>Doublons suspects</button>
           <button className="btn" onClick={ouvrirAjoutMouvement}>+ Ajouter un mouvement</button>
         </div>
       </div>
@@ -997,6 +1050,64 @@ export default function Mouvements() {
         </Modal>
       )}
 
+      {/* Modal : doublons suspects (même date + client + circuit + heure, hors mouvements offerts) */}
+      {modalDoublonsOuvert && (
+        <Modal title="Doublons suspects" onClose={() => setModalDoublonsOuvert(false)}>
+          {erreurDoublons && <p className="error-msg">{erreurDoublons}</p>}
+          <p style={{ marginBottom: "0.75rem", color: "var(--text-muted, #666)" }}>
+            Mouvements ayant la même date, le même client, le même circuit et la même heure, sur la période
+            affichée ({dateDu || "…"} → {dateAu || "…"}). Supprimez ceux en trop ; un mouvement déjà facturé
+            ne peut pas être supprimé.
+          </p>
+          {chargementDoublons ? (
+            <p>Chargement…</p>
+          ) : groupesDoublons.length === 0 ? (
+            <p>Aucun doublon trouvé sur cette période.</p>
+          ) : (
+            groupesDoublons.map((g) => {
+              const premier = g.mouvements[0];
+              return (
+                <div
+                  key={`${g.date}-${g.heure}-${g.client_id}-${g.circuit_id}`}
+                  style={{ border: "1px solid #e5e7eb", borderRadius: 8, padding: "0.6rem", marginBottom: "0.75rem" }}
+                >
+                  <strong>
+                    {g.date.split("-").reverse().join("/")} à {g.heure.slice(0, 5)} — {premier?.client?.nom_societe ?? `client ${g.client_id}`}
+                  </strong>
+                  <div style={{ fontSize: "0.85rem", color: "#6b7280", marginBottom: "0.4rem" }}>
+                    {premier?.circuit ? `${premier.circuit.point_depart} → ${premier.circuit.point_arrivee}` : `circuit ${g.circuit_id}`}
+                  </div>
+                  {g.mouvements.map((m) => (
+                    <div
+                      key={m.id}
+                      style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "0.5rem", padding: "0.25rem 0" }}
+                    >
+                      <span style={{ fontSize: "0.88rem" }}>
+                        #{m.id} — {m.chauffeur ? `${m.chauffeur.prenom} ${m.chauffeur.nom}` : "sans chauffeur"}
+                        {" · "}{m.vehicule?.matricule ?? "sans véhicule"}
+                        {" · "}{m.prix_applique} TND
+                        {" · "}{m.facture_id ? "Facturé" : "Non facturé"}
+                      </span>
+                      <button
+                        className="btn-link"
+                        disabled={m.facture_id !== null}
+                        title={m.facture_id !== null ? "Déjà facturé : suppression impossible" : "Supprimer ce mouvement"}
+                        onClick={() => supprimerDoublon(m)}
+                      >
+                        Supprimer
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              );
+            })
+          )}
+          <div className="form-actions">
+            <button className="btn secondary" onClick={() => setModalDoublonsOuvert(false)}>Fermer</button>
+          </div>
+        </Modal>
+      )}
+
       {/* Modal : duplication groupée à une nouvelle date (mouvements à refaire) */}
       {modalDateGroupeOuvert && (
         <Modal
@@ -1027,7 +1138,7 @@ export default function Mouvements() {
           </div>
           <div className="form-actions">
             <button className="btn secondary" onClick={() => setModalDateGroupeOuvert(false)}>Annuler</button>
-            <button className="btn" onClick={appliquerDateGroupe}>Dupliquer</button>
+            <button className="btn" onClick={() => appliquerDateGroupe()}>Dupliquer</button>
           </div>
         </Modal>
       )}

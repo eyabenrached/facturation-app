@@ -1,6 +1,7 @@
 from datetime import date
 from datetime import time as time_cls
 from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy import func, tuple_
 from sqlalchemy.orm import Session, joinedload
 
 from .. import models, schemas
@@ -12,6 +13,44 @@ from ..recap import construire_recap_transporteurs
 router = APIRouter(prefix="/mouvements", tags=["Mouvements"])
 
 
+def _libelle_doublon(m: models.Mouvement) -> str:
+    h = m.heure.strftime("%H:%M")
+    chauffeur = f"{m.chauffeur.prenom} {m.chauffeur.nom}" if m.chauffeur else "sans chauffeur"
+    return f"{m.date.strftime('%d/%m/%Y')} {h} ({chauffeur}, {float(m.prix_applique):g} TND)"
+
+
+def _trouver_doublons(
+    db: Session, date_: date, client_id: int, circuit_id: int, heure: time_cls, ignorer_id: int | None = None
+) -> list[models.Mouvement]:
+    """Mouvements non offerts déjà enregistrés avec la même date + client + circuit + heure.
+    Les mouvements offerts (véhicule complémentaire d'un mouvement payant) sont exclus."""
+    q = (
+        db.query(models.Mouvement)
+        .options(joinedload(models.Mouvement.chauffeur))
+        .filter(
+            models.Mouvement.date == date_,
+            models.Mouvement.client_id == client_id,
+            models.Mouvement.circuit_id == circuit_id,
+            models.Mouvement.heure == heure,
+            models.Mouvement.offert.is_(False),
+        )
+    )
+    if ignorer_id is not None:
+        q = q.filter(models.Mouvement.id != ignorer_id)
+    return q.all()
+
+
+def _erreur_doublon(message: str, existants: list[models.Mouvement]) -> HTTPException:
+    return HTTPException(
+        409,
+        {
+            "code": "doublon",
+            "message": message,
+            "mouvement_ids": [m.id for m in existants],
+        },
+    )
+
+
 @router.get("/recap-transporteurs", response_model=schemas.RecapTransporteursOut, dependencies=[Depends(exiger_utilisateur_connecte)])
 def recap_transporteurs(
     date_du: date | None = None,
@@ -20,6 +59,49 @@ def recap_transporteurs(
 ):
     """Nombre de mouvements (chrono) par heure et par transporteur choisi, sur la période."""
     return construire_recap_transporteurs(db, models.Mouvement, date_du, date_au)
+
+
+@router.get("/doublons", response_model=list[schemas.MouvementsDoublonsGroupeOut], dependencies=[Depends(exiger_utilisateur_connecte)])
+def liste_doublons(
+    date_du: date | None = None,
+    date_au: date | None = None,
+    db: Session = Depends(get_db),
+):
+    """Groupes de mouvements (hors offerts) ayant la même date + client + circuit + heure."""
+    cle = (
+        models.Mouvement.date, models.Mouvement.client_id, models.Mouvement.circuit_id, models.Mouvement.heure,
+    )
+    sous = db.query(*cle).filter(models.Mouvement.offert.is_(False))
+    if date_du:
+        sous = sous.filter(models.Mouvement.date >= date_du)
+    if date_au:
+        sous = sous.filter(models.Mouvement.date <= date_au)
+    cles = sous.group_by(*cle).having(func.count(models.Mouvement.id) > 1).all()
+    if not cles:
+        return []
+
+    q = (
+        db.query(models.Mouvement)
+        .options(
+            joinedload(models.Mouvement.client),
+            joinedload(models.Mouvement.circuit),
+            joinedload(models.Mouvement.chauffeur),
+            joinedload(models.Mouvement.vehicule).joinedload(models.Vehicule.agence),
+            joinedload(models.Mouvement.transporteur),
+        )
+        .filter(models.Mouvement.offert.is_(False), tuple_(*cle).in_([tuple(c) for c in cles]))
+        .order_by(models.Mouvement.date, models.Mouvement.heure, models.Mouvement.id)
+    )
+    groupes: dict[tuple, list[models.Mouvement]] = {}
+    for m in q.all():
+        groupes.setdefault((m.date, m.heure, m.client_id, m.circuit_id), []).append(m)
+    return [
+        schemas.MouvementsDoublonsGroupeOut(
+            date=d, heure=h, client_id=c, circuit_id=ci,
+            mouvements=[schemas.MouvementOut.model_validate(m) for m in ms],
+        )
+        for (d, h, c, ci), ms in groupes.items()
+    ]
 
 
 @router.get("/", response_model=list[schemas.MouvementOut], dependencies=[Depends(exiger_utilisateur_connecte)])
@@ -87,6 +169,15 @@ def creer_mouvement(payload: schemas.MouvementCreate, db: Session = Depends(get_
     if not db.query(models.Circuit).get(payload.circuit_id):
         raise HTTPException(400, "Circuit introuvable.")
 
+    if not payload.forcer and not payload.offert:
+        existants = _trouver_doublons(db, payload.date, payload.client_id, payload.circuit_id, payload.heure)
+        if existants:
+            raise _erreur_doublon(
+                "Un mouvement identique (même date, client, circuit et heure) existe déjà : "
+                + " ; ".join(_libelle_doublon(m) for m in existants) + ".",
+                existants,
+            )
+
     try:
         calc = determiner_prix_mouvement(
             db, client_id=payload.client_id, circuit_id=payload.circuit_id, heure=payload.heure,
@@ -136,6 +227,36 @@ def dupliquer_groupe(payload: schemas.MouvementsDupliquerGroupeIn, db: Session =
     manquants = set(payload.ids) - trouves
     if manquants:
         raise HTTPException(404, f"Mouvement(s) introuvable(s) : {sorted(manquants)}")
+
+    if not payload.forcer:
+        # Doublons : copie qui tomberait sur un mouvement existant, ou deux copies identiques entre elles.
+        vus: set[tuple] = set()
+        conflits: list[str] = []
+        for obj in objs:
+            if obj.offert:
+                continue
+            heure = payload.nouvelle_heure or obj.heure
+            cle = (obj.client_id, obj.circuit_id, heure)
+            existants = _trouver_doublons(db, payload.nouvelle_date, obj.client_id, obj.circuit_id, heure)
+            if existants or cle in vus:
+                nom_client = obj.client.nom_societe if obj.client else f"client {obj.client_id}"
+                nom_circuit = (
+                    f"{obj.circuit.point_depart} → {obj.circuit.point_arrivee}" if obj.circuit else f"circuit {obj.circuit_id}"
+                )
+                conflits.append(f"{nom_client} — {nom_circuit} à {heure.strftime('%H:%M')}")
+            vus.add(cle)
+        if conflits:
+            raise HTTPException(
+                409,
+                {
+                    "code": "doublon",
+                    "message": (
+                        f"{len(conflits)} copie(s) créeraient un doublon à la date du "
+                        f"{payload.nouvelle_date.strftime('%d/%m/%Y')} : " + " ; ".join(conflits) + "."
+                    ),
+                    "mouvement_ids": [],
+                },
+            )
 
     nouveaux = []
     for obj in objs:
@@ -216,6 +337,22 @@ def modifier_mouvement(mouvement_id: int, payload: schemas.MouvementCreate, db: 
         raise HTTPException(400, "Client introuvable.")
     if not db.query(models.Circuit).get(payload.circuit_id):
         raise HTTPException(400, "Circuit introuvable.")
+
+    # Contrôle uniquement si la clé (date, client, circuit, heure) change : modifier le chauffeur ou le
+    # prix d'un mouvement qui est déjà en doublon ne redéclenche pas l'avertissement.
+    cle_modifiee = (obj.date, obj.client_id, obj.circuit_id, obj.heure) != (
+        payload.date, payload.client_id, payload.circuit_id, payload.heure
+    )
+    if cle_modifiee and not payload.forcer and not payload.offert:
+        existants = _trouver_doublons(
+            db, payload.date, payload.client_id, payload.circuit_id, payload.heure, ignorer_id=obj.id
+        )
+        if existants:
+            raise _erreur_doublon(
+                "Un mouvement identique (même date, client, circuit et heure) existe déjà : "
+                + " ; ".join(_libelle_doublon(m) for m in existants) + ".",
+                existants,
+            )
 
     try:
         calc = determiner_prix_mouvement(
