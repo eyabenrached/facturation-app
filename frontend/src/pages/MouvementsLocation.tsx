@@ -9,6 +9,7 @@ import { useAuth } from "../auth/AuthContext";
 const VIDE_MOUVEMENT = {
   date: "",
   heure: "",
+  heure_arrivee: "" as string | null,
   client: "",
   circuit: "",
   prix: 0,
@@ -109,6 +110,7 @@ export default function MouvementsLocation() {
     setForm({
       date: m.date,
       heure: m.heure,
+      heure_arrivee: m.heure_arrivee ?? "",
       client: m.client,
       circuit: m.circuit,
       prix: m.prix,
@@ -129,6 +131,7 @@ export default function MouvementsLocation() {
     setForm({
       date: m.date,
       heure: m.heure,
+      heure_arrivee: m.heure_arrivee ?? "",
       client: m.client,
       circuit: m.circuit,
       prix: m.prix,
@@ -149,14 +152,15 @@ export default function MouvementsLocation() {
   async function enregistrer() {
     setErreur("");
     if (!form.date || !form.heure || !form.client.trim() || !form.circuit.trim()) {
-      setErreur("Date, heure, client et circuit sont obligatoires.");
+      setErreur("Date, heure de départ, client et circuit sont obligatoires.");
       return;
     }
+    const payload = { ...form, heure_arrivee: form.heure_arrivee || null };
     try {
       if (mouvementEnEdition) {
-        await api.put(`/mouvements-location/${mouvementEnEdition.id}`, form);
+        await api.put(`/mouvements-location/${mouvementEnEdition.id}`, payload);
       } else {
-        await api.post("/mouvements-location/", form);
+        await api.post("/mouvements-location/", payload);
       }
       setModalOuvert(false);
       chargerMouvements();
@@ -288,7 +292,8 @@ export default function MouvementsLocation() {
         rows={mouvements}
         columns={[
           { header: "Date", render: (m) => m.date },
-          { header: "Heure", render: (m) => m.heure },
+          { header: "Heure départ", render: (m) => m.heure?.slice(0, 5) },
+          { header: "Heure arrivée", render: (m) => m.heure_arrivee?.slice(0, 5) || "—" },
           { header: "Client", render: (m) => m.client },
           { header: "Circuit", render: (m) => m.circuit },
           { header: "Transporteur", render: (m) => m.transporteur?.nom_agence || "—" },
@@ -373,8 +378,12 @@ export default function MouvementsLocation() {
               <input type="date" value={form.date} onChange={(e) => majForm({ date: e.target.value })} />
             </div>
             <div className="form-field">
-              <label>Heure</label>
+              <label>Heure de départ</label>
               <input type="time" value={form.heure} onChange={(e) => majForm({ heure: e.target.value })} />
+            </div>
+            <div className="form-field">
+              <label>Heure d'arrivée (optionnelle)</label>
+              <input type="time" value={form.heure_arrivee ?? ""} onChange={(e) => majForm({ heure_arrivee: e.target.value })} />
             </div>
             <div className="form-field">
               <label>Client (saisie libre)</label>

@@ -98,6 +98,14 @@ def migrer_colonnes_manquantes():
         conn.execute(text("ALTER TABLE mouvements ADD COLUMN IF NOT EXISTS remarque VARCHAR(500)"))
         conn.execute(text("ALTER TABLE mouvements ADD COLUMN IF NOT EXISTS type_vehicule_demande type_vehicule"))
         conn.execute(text("ALTER TABLE mouvements ADD COLUMN IF NOT EXISTS mode_prix_remplacement VARCHAR(10)"))
+        # Mouvements location : heure d'arrivee.
+        try:
+            conn.execute(text("SAVEPOINT s_mvt_loc"))
+            conn.execute(text("ALTER TABLE mouvements_location ADD COLUMN IF NOT EXISTS heure_arrivee TIME"))
+            conn.execute(text("RELEASE SAVEPOINT s_mvt_loc"))
+        except Exception as exc:  # noqa: BLE001
+            conn.execute(text("ROLLBACK TO SAVEPOINT s_mvt_loc"))
+            print(f"[WARN] Migration mouvements_location ignoree ({exc.__class__.__name__})")
         # Dossiers hôtels : agence et circuit en saisie libre (texte).
         conn.execute(text("ALTER TABLE dossiers_hotels ADD COLUMN IF NOT EXISTS agence_nom VARCHAR(150)"))
         conn.execute(text("ALTER TABLE dossiers_hotels ADD COLUMN IF NOT EXISTS circuit_nom VARCHAR(200)"))

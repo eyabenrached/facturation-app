@@ -262,7 +262,8 @@ class MouvementsPrixGroupeOut(BaseModel):
 # ---------- Mouvements Location (indépendants de la facturation) ----------
 class MouvementLocationBase(BaseModel):
     date: date
-    heure: time
+    heure: time  # heure de depart
+    heure_arrivee: time | None = None
     client: str
     circuit: str
     prix: float

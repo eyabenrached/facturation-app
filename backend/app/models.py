@@ -212,7 +212,8 @@ class MouvementLocation(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     date: Mapped[date] = mapped_column(Date)
-    heure: Mapped[time] = mapped_column(Time)
+    heure: Mapped[time] = mapped_column(Time)  # heure de depart
+    heure_arrivee: Mapped[time | None] = mapped_column(Time, nullable=True)
     client: Mapped[str] = mapped_column(String(150))
     circuit: Mapped[str] = mapped_column(String(200))
     prix: Mapped[float] = mapped_column(Numeric(10, 3))

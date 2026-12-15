@@ -116,7 +116,8 @@ export interface MouvementsDoublonsGroupe {
 export interface MouvementLocation {
   id: number;
   date: string;
-  heure: string;
+  heure: string; // heure de depart
+  heure_arrivee: string | null;
   client: string;
   circuit: string;
   prix: number;
