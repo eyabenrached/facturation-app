@@ -293,7 +293,7 @@ export default function MouvementsLocation() {
         columns={[
           { header: "Date", render: (m) => m.date },
           { header: "Heure départ", render: (m) => m.heure?.slice(0, 5) },
-          { header: "Heure arrivée", render: (m) => m.heure_arrivee?.slice(0, 5) || "—" },
+          { header: "Heure de retour", render: (m) => m.heure_arrivee?.slice(0, 5) || "—" },
           { header: "Client", render: (m) => m.client },
           { header: "Circuit", render: (m) => m.circuit },
           { header: "Transporteur", render: (m) => m.transporteur?.nom_agence || "—" },
@@ -382,7 +382,7 @@ export default function MouvementsLocation() {
               <input type="time" value={form.heure} onChange={(e) => majForm({ heure: e.target.value })} />
             </div>
             <div className="form-field">
-              <label>Heure d'arrivée (optionnelle)</label>
+              <label>Heure de retour (optionnelle)</label>
               <input type="time" value={form.heure_arrivee ?? ""} onChange={(e) => majForm({ heure_arrivee: e.target.value })} />
             </div>
             <div className="form-field">
