@@ -5,6 +5,7 @@ import { useAuth } from "../../auth/AuthContext";
 import { ConfirmModal } from "../../components/compta/ConfirmModal";
 import { DetailEcriture } from "../../components/compta/DetailEcriture";
 import { EditeurEcriture, nombre } from "../../components/compta/EditeurEcriture";
+import { SaisieRapide } from "../../components/compta/SaisieRapide";
 import { TableEcritures } from "../../components/compta/TableEcritures";
 import { useToast } from "../../components/compta/Toast";
 import { Modal } from "../../components/Modal";
@@ -404,7 +405,10 @@ function VueDossier({ cle }: { cle: DossierCle }) {
 
       <TableEcritures
         items={donnees?.items ?? []} types={donnees?.types ?? {}} chargement={chargement} libelleTiers={libelleTiers}
-        vide="Aucune opération manuelle dans ce dossier. Utilisez « + Nouvelle opération »."
+        vide="Aucune opération manuelle dans ce dossier. Saisissez la première ci-dessous."
+        saisie={(cle === "client" || cle === "fournisseur") && (
+          <SaisieRapide dossier={cle} comptes={comptes} onEnregistre={(e) => apresChangement(`Écriture ${e.numero_piece} enregistrée.`)} />
+        )}
         onDetail={setDetail}
         actions={(e) => (
           <>

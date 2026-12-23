@@ -237,3 +237,8 @@
 .devise-sous { font-size: 0.7rem; color: var(--muted); }
 .solde-kpis { margin-top: 0.2rem; }
 .form-field input.montant { text-align: right; font-variant-numeric: tabular-nums; }
+
+/* Saisie directe dans le tableau */
+.saisie-rapide td { padding: 3px 4px; }
+.saisie-rapide input { width: 100%; min-width: 0; box-sizing: border-box; padding: 0.4rem; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); font: inherit; background: var(--surface); }
+.saisie-rapide input.montant { text-align: right; }

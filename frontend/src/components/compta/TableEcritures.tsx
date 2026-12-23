@@ -11,6 +11,8 @@ interface Props {
   onDetail: (e: Ecriture) => void;
   actions?: (e: Ecriture) => ReactNode;
   pied?: { total: number; debit: number; credit: number };
+  /** Ligne(s) de saisie directe, affichées en bas du tableau. */
+  saisie?: ReactNode;
 }
 
 const LABEL_JOURNAL: Record<string, string> = {
@@ -18,7 +20,7 @@ const LABEL_JOURNAL: Record<string, string> = {
 };
 
 /** Tableau d'écritures « grand livre » : une écriture = un bloc de lignes, avec sa traçabilité. */
-export function TableEcritures({ items, types, chargement, libelleTiers, vide, onDetail, actions, pied }: Props) {
+export function TableEcritures({ items, types, chargement, libelleTiers, vide, onDetail, actions, pied, saisie }: Props) {
   const colonnes = 8 + (libelleTiers ? 1 : 0) + (actions ? 1 : 0);
   return (
     <div className="data-table-wrap" style={{ opacity: chargement ? 0.55 : 1, transition: "opacity .15s" }}>
@@ -86,6 +88,7 @@ export function TableEcritures({ items, types, chargement, libelleTiers, vide, o
             ))}
           </tbody>
         ))}
+        {saisie}
         {pied && items.length > 0 && (
           <tfoot>
             <tr>
