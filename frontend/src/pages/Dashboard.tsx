@@ -88,7 +88,7 @@ export default function Dashboard() {
   return (
     <div>
       <div className="page-header">
-        <div><h2>Tableau de bord</h2><p className="dashboard-description">Suivez l’activité mensuelle, les mouvements, les factures et les encaissements du transport et de la location.</p></div>
+        <h2>Tableau de bord</h2>
         <div style={{ display: "flex", gap: "0.6rem" }}>
           <div className="form-field">
             <label>Mois</label>

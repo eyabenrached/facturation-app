@@ -75,9 +75,8 @@ function Sidebar({ ouverte, onFermer }: { ouverte: boolean; onFermer: () => void
 
   return (
     <aside className={`sidebar${ouverte ? " sidebar-ouverte" : ""}`}>
-      <h1 className="sidebar-brand"><img src="/logo.png" alt="" /><span>EURAFR TOURS<small>Espace professionnel</small></span></h1>
-      <nav aria-label="Navigation de gestion" onClick={onFermer}>
-        {estAdmin && <p className="sidebar-section-label">Pilotage</p>}
+      <h1><img src="/logo.png" alt="" style={{ height: 34, verticalAlign: "middle", marginRight: 8, background: "#fff", borderRadius: 6, padding: 2 }} />EURAFR TOURS</h1>
+      <nav onClick={onFermer}>
         {estAdmin && (
           <NavLink to="/dashboard" className={({ isActive }) => (isActive ? "active" : "")}>
             Tableau de bord
@@ -85,20 +84,14 @@ function Sidebar({ ouverte, onFermer }: { ouverte: boolean; onFermer: () => void
         )}
         {/* Les référentiels restent visibles en lecture pour tous ;
             le backend bloque déjà la création/modification aux gestionnaires. */}
-        <p className="sidebar-section-label">Référentiels</p>
         {liensReferentiels.map((l) => (
           <NavLink key={l.to} to={l.to} className={({ isActive }) => (isActive ? "active" : "")}>
             {l.label}
           </NavLink>
         ))}
-        <p className="sidebar-section-label">Transport & opérations</p>
         <NavLink to="/mouvements" className={({ isActive }) => (isActive ? "active" : "")}>
           Mouvements
         </NavLink>
-        <NavLink to="/mouvements-location" className={({ isActive }) => (isActive ? "active" : "")}>
-          Mouvements Location
-        </NavLink>
-        {estAdmin && <p className="sidebar-section-label">Finances & comptabilité</p>}
         {estAdmin && (
           <NavLink to="/factures" className={({ isActive }) => (isActive ? "active" : "")}>
             Factures
@@ -122,14 +115,14 @@ function Sidebar({ ouverte, onFermer }: { ouverte: boolean; onFermer: () => void
               onClick={(e) => { e.stopPropagation(); setComptaOuverte((v) => !v); }}
               aria-expanded={comptaOuverte}
             >
-              <span>Comptabilité</span>
+              <span>📊 Comptabilité</span>
               <span className="nav-caret">{comptaOuverte ? "▾" : "▸"}</span>
             </button>
             {comptaOuverte && (
               <div className="nav-sub">
                 <NavLink to="/comptabilite" end className={({ isActive }) => (isActive ? "active" : "")}>Tableau de bord</NavLink>
 
-                <NavLink to="/comptabilite/automatique" end className={({ isActive }) => (isActive ? "active" : "")}>Comptabilité automatique</NavLink>
+                <NavLink to="/comptabilite/automatique" end className={({ isActive }) => (isActive ? "active" : "")}>🤖 Comptabilité automatique</NavLink>
                 {enAuto && (
                   <div className="nav-sub nav-sub-2">
                     {sousAuto.map((l) => (
@@ -138,7 +131,7 @@ function Sidebar({ ouverte, onFermer }: { ouverte: boolean; onFermer: () => void
                   </div>
                 )}
 
-                <NavLink to="/comptabilite/manuel" end className={({ isActive }) => (isActive ? "active" : "")}>Comptabilité manuelle</NavLink>
+                <NavLink to="/comptabilite/manuel" end className={({ isActive }) => (isActive ? "active" : "")}>✍️ Comptabilité manuelle</NavLink>
                 {enManuel && (
                   <div className="nav-sub nav-sub-2">
                     {sousManuel.map((l) => (
@@ -147,17 +140,19 @@ function Sidebar({ ouverte, onFermer }: { ouverte: boolean; onFermer: () => void
                   </div>
                 )}
 
-                <NavLink to="/comptabilite/journal" className={({ isActive }) => (isActive ? "active" : "")}>Journal comptable</NavLink>
-                <NavLink to="/comptabilite/plan" className={({ isActive }) => (isActive ? "active" : "")}>Plan comptable</NavLink>
-                <NavLink to="/comptabilite/tva" className={({ isActive }) => (isActive ? "active" : "")}>TVA</NavLink>
-                <NavLink to="/comptabilite/rapports" className={({ isActive }) => (isActive ? "active" : "")}>Rapports</NavLink>
-                <NavLink to="/comptabilite/cloture" className={({ isActive }) => (isActive ? "active" : "")}>Clôture</NavLink>
-                <NavLink to="/comptabilite/creances" className={({ isActive }) => (isActive ? "active" : "")}>Clients / Créances</NavLink>
+                <NavLink to="/comptabilite/journal" className={({ isActive }) => (isActive ? "active" : "")}>📒 Journal comptable</NavLink>
+                <NavLink to="/comptabilite/plan" className={({ isActive }) => (isActive ? "active" : "")}>📚 Plan comptable</NavLink>
+                <NavLink to="/comptabilite/tva" className={({ isActive }) => (isActive ? "active" : "")}>🧾 TVA</NavLink>
+                <NavLink to="/comptabilite/rapports" className={({ isActive }) => (isActive ? "active" : "")}>📊 Rapports</NavLink>
+                <NavLink to="/comptabilite/cloture" className={({ isActive }) => (isActive ? "active" : "")}>🔐 Clôture</NavLink>
+                <NavLink to="/comptabilite/creances" className={({ isActive }) => (isActive ? "active" : "")}>👥 Clients / Créances</NavLink>
               </div>
             )}
           </>
         )}
-        <p className="sidebar-section-label">Hébergement</p>
+        <NavLink to="/mouvements-location" className={({ isActive }) => (isActive ? "active" : "")}>
+          Mouvements Location
+        </NavLink>
         <NavLink to="/hotels" className={({ isActive }) => (isActive ? "active" : "")}>
           Hôtels
         </NavLink>
@@ -168,21 +163,15 @@ function Sidebar({ ouverte, onFermer }: { ouverte: boolean; onFermer: () => void
           Réservations hôtels
         </NavLink>
         {estAdmin && (
-          <>
-            <p className="sidebar-section-label">Administration</p>
-            <NavLink to="/utilisateurs" className={({ isActive }) => (isActive ? "active" : "")}>
-              Utilisateurs
-            </NavLink>
-          </>
+          <NavLink to="/utilisateurs" className={({ isActive }) => (isActive ? "active" : "")}>
+            Utilisateurs
+          </NavLink>
         )}
       </nav>
 
       <div className="sidebar-footer">
-        <div className="sidebar-profile">
-          <div className="sidebar-avatar" aria-hidden>{utilisateur?.nom?.trim().slice(0,2).toUpperCase()}</div>
-          <div><p className="nom-utilisateur">{utilisateur?.nom}</p>
-          <p className="role-utilisateur">{utilisateur?.role}</p></div>
-        </div>
+        <p className="nom-utilisateur">{utilisateur?.nom}</p>
+        <p className="role-utilisateur">{utilisateur?.role}</p>
         <button onClick={deconnecter}>Se déconnecter</button>
       </div>
     </aside>
