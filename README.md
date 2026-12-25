@@ -103,3 +103,7 @@ frontend/
 - Migrations Alembic (au lieu de `create_all` en développement)
 - Export PDF plus personnalisé (logo, mentions légales complètes)
 - Espace client, relances automatiques par e-mail
+
+## Refonte du design et des contenus
+
+Voir [la documentation de la refonte](docs/refonte-design.md) pour les changements apportés à l'interface, les instructions de mise à jour et les vérifications réalisées. Le backend existant et les règles métier sont conservés.
