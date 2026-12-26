@@ -359,3 +359,104 @@
   .pub .pub-slider-points button { width: 20px; }
   .pub .pub-slider-points button.actif::before { width: 18px; }
 }
+
+/* V3 : carnets de voyage, destinations détaillées et circuits d'inspiration. */
+.pub .pub-dest-v3 {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1.15rem;
+  scroll-margin-top: 100px;
+}
+.pub .pub-dest-v3 .pub-destination,
+.pub .pub-dest-v3 .pub-destination:nth-child(n+4) {
+  grid-column: span 1;
+}
+.pub .pub-dest-v3 .pub-destination-photo {
+  position: relative;
+  min-height: 204px;
+  aspect-ratio: 4 / 3;
+  padding: 0;
+  isolation: isolate;
+  overflow: hidden;
+  background: var(--navy-deep);
+}
+.pub .pub-dest-v3 .pub-destination-photo img {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  object-fit: cover;
+  z-index: -2;
+  transition: transform .45s var(--ease);
+}
+.pub .pub-dest-v3 .pub-destination:hover .pub-destination-photo img { transform: scale(1.04); }
+.pub .pub-dest-v3 .pub-destination-photo::after {
+  content: ""; position: absolute; inset: 0; z-index: -1;
+  background: linear-gradient(180deg, transparent 32%, rgba(8,20,38,.86) 100%);
+}
+.pub .pub-destination-title { padding: 1.1rem; }
+.pub .pub-destination-title span { line-height: 1.4; display: block; }
+.pub .pub-dest-v3 .pub-destination-title h3 { font-size: 1.35rem; line-height: 1.18; margin-top: .35rem; }
+.pub .pub-dest-v3 .pub-card-body { padding: 1.2rem 1.1rem 1.3rem; gap: .95rem; }
+.pub .pub-dest-v3 .pub-card-body p { line-height: 1.7; }
+.pub .pub-destination-ideal { border-top: 1px solid var(--line); padding-top: .75rem; font-size: .86rem !important; line-height: 1.55 !important; }
+.pub .pub-destination-ideal strong { color: var(--navy); }
+
+.pub .pub-inspiration-grid, .pub .pub-experience-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0,1fr));
+  gap: 1.25rem;
+}
+.pub .pub-inspiration, .pub .pub-experience {
+  background: white;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 8px 24px rgba(15,28,51,.06);
+}
+.pub .pub-inspiration > img, .pub .pub-experience > img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16/10;
+  object-fit: cover;
+}
+.pub .pub-inspiration-body, .pub .pub-experience > div {
+  padding: 1.4rem;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: .8rem;
+}
+.pub .pub-inspiration-body h3, .pub .pub-experience h3 { font-size: 1.37rem; color: var(--navy-deep); line-height: 1.25; margin: 0; }
+.pub .pub-inspiration-body p, .pub .pub-experience p { color: #526071; line-height: 1.75; margin: 0; font-size: .96rem; }
+.pub .pub-inspiration-body .pub-eyebrow { font-size: .68rem; letter-spacing: .11em; }
+.pub .pub-escales {
+  display: flex;
+  flex-wrap: wrap;
+  list-style: none;
+  gap: .4rem;
+  margin: 0;
+  padding: 0;
+}
+.pub .pub-escales li { background: var(--paper); border: 1px solid var(--line); padding: .3rem .55rem; font-size: .77rem; color: var(--navy); border-radius: 5px; line-height: 1.4; }
+.pub .pub-inspiration-body > .pub-text-link { margin-top: auto; padding-top: .2rem; }
+.pub .pub-preparation { color: var(--navy); background: var(--paper); padding: .95rem 1.15rem; border-left: 3px solid var(--gold); margin: 0 0 1.2rem; border-radius: 0 8px 8px 0; }
+.pub .pub-preparation strong { font-size: .9rem; }
+.pub .pub-preparation p { font-size: .9rem; margin: .4rem 0 0; line-height: 1.65; }
+.pub .pub-slider-compteur { display: none; }
+.pub .pub-hero-slider { touch-action: pan-y; }
+.pub .pub-slider-points { gap: 0; }
+.pub .pub-slider-points button { width: 25px; }
+.pub .pub-slider-points button.actif::before { width: 20px; }
+@media (max-width: 1150px) {
+  .pub .pub-dest-v3 { grid-template-columns: repeat(3, minmax(0,1fr)); }
+}
+@media (max-width: 900px) {
+  .pub .pub-dest-v3 { grid-template-columns: repeat(2, minmax(0,1fr)); }
+  .pub .pub-inspiration-grid, .pub .pub-experience-grid { grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 530px) {
+  .pub .pub-dest-v3, .pub .pub-inspiration-grid, .pub .pub-experience-grid { grid-template-columns: minmax(0,1fr); }
+  .pub .pub-dest-v3 .pub-destination-photo { min-height: 210px; aspect-ratio: 16/10; }
+  .pub .pub-slider-points { display: none; }
+  .pub .pub-slider-compteur { display: inline-block; min-width: 48px; text-align: center; font-size: .9rem; font-weight: 600; color: #fff; font-variant-numeric: tabular-nums; }
+}

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { VISUELS } from "./contenu";
 
@@ -47,9 +47,53 @@ const slides = [
     bouton: "Découvrir nos hébergements",
     nom: "Hôtels et séjours",
   },
+  {
+    image: VISUELS.hammamet,
+    position: "67% center",
+    rubrique: "Hammamet & le Cap Bon",
+    titre: "Au bord de la Méditerranée,",
+    accent: "le temps de s'évader.",
+    description: "Entre mer turquoise, médina et douceur de vivre, partez à la découverte de Hammamet et des paysages du Cap Bon. Imaginez vos journées entre visites, détente et escapades.",
+    lien: "/#destinations",
+    bouton: "Découvrir les destinations",
+    nom: "Hammamet et le littoral",
+  },
+  {
+    image: VISUELS.eljem,
+    position: "65% center",
+    rubrique: "Histoire & patrimoine",
+    titre: "Des siècles d'histoire,",
+    accent: "à chaque escale.",
+    description: "Des vestiges de Carthage aux arcades d'El Jem, des médinas aux monuments de Kairouan : créez votre parcours à travers les grands témoignages historiques de la Tunisie.",
+    lien: "/#inspirations",
+    bouton: "Voir les idées de circuits",
+    nom: "Patrimoine tunisien",
+  },
+  {
+    image: VISUELS.gastronomie,
+    position: "67% center",
+    rubrique: "Art de vivre & traditions",
+    titre: "Des rencontres, des saveurs,",
+    accent: "et de beaux souvenirs.",
+    description: "Prenez le temps de parcourir les souks, d'apprécier les traditions artisanales et de découvrir les saveurs tunisiennes. Chaque voyage devient une occasion de vivre de nouvelles expériences.",
+    lien: "/#experiences",
+    bouton: "Explorer les expériences",
+    nom: "Saveurs et traditions",
+  },
+  {
+    image: VISUELS.groupes,
+    position: "68% center",
+    rubrique: "Groupes, agences & tour-opérateurs",
+    titre: "Partir ensemble,",
+    accent: "découvrir autrement.",
+    description: "Vous préparez un circuit de groupe ou un programme professionnel ? EURAFR TOURS étudie vos demandes de transport, d'hébergement et de coordination selon les étapes de votre voyage.",
+    lien: "/services#partenariats",
+    bouton: "Découvrir nos partenariats",
+    nom: "Voyages en groupe",
+  },
 ];
 
-const DUREE = 6500;
+const DUREE = 7000;
 
 export default function DiaporamaAccueil() {
   const [index, setIndex] = useState(0);
@@ -57,6 +101,7 @@ export default function DiaporamaAccueil() {
   const [survol, setSurvol] = useState(false);
   const [focusInterne, setFocusInterne] = useState(false);
   const [pageVisible, setPageVisible] = useState(() => typeof document === "undefined" || !document.hidden);
+  const touch = useRef<{ x: number; y: number } | null>(null);
   const slide = slides[index];
   const automatique = !pause && !survol && !focusInterne && pageVisible;
 
@@ -92,6 +137,18 @@ export default function DiaporamaAccueil() {
       onMouseLeave={() => setSurvol(false)}
       onFocusCapture={() => setFocusInterne(true)}
       onBlurCapture={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setFocusInterne(false); }}
+      onTouchStart={(event) => {
+        if ((event.target as Element).closest("button, a")) { touch.current = null; return; }
+        touch.current = { x: event.touches[0].clientX, y: event.touches[0].clientY };
+      }}
+      onTouchEnd={(event) => {
+        if (!touch.current || !event.changedTouches.length) return;
+        const dx = event.changedTouches[0].clientX - touch.current.x;
+        const dy = event.changedTouches[0].clientY - touch.current.y;
+        if (Math.abs(dx) > 65 && Math.abs(dx) > Math.abs(dy) * 1.3) naviguer(index + (dx < 0 ? 1 : -1));
+        touch.current = null;
+      }}
+      onTouchCancel={() => { touch.current = null; }}
       onKeyDown={(event) => {
         if (event.key === "ArrowLeft") { event.preventDefault(); naviguer(index - 1); }
         if (event.key === "ArrowRight") { event.preventDefault(); naviguer(index + 1); }
@@ -116,6 +173,7 @@ export default function DiaporamaAccueil() {
       </div>
       <div className="pub-slider-navigation" aria-label="Commandes du diaporama">
         <button type="button" className="pub-slider-fleche" onClick={() => naviguer(index - 1)} aria-label="Diapositive précédente">‹</button>
+        <span className="pub-slider-compteur" aria-hidden="true">{index + 1} / {slides.length}</span>
         <div className="pub-slider-points" role="group" aria-label="Choisir une diapositive">
           {slides.map((s, i) => <button type="button" key={s.nom} className={i === index ? "actif" : ""} aria-label={`Diapositive ${i + 1} : ${s.nom}`} aria-current={i === index ? "true" : undefined} onClick={() => naviguer(i)} />)}
         </div>
