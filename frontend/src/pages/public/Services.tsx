@@ -1,35 +1,40 @@
 import { Link } from "react-router-dom";
 import PageHero from "./PageHero";
-import { IcPlane, IcMap, IcBus, IcHotel, IcHandshake } from "./icons";
-
-const services = [
-  { i: <IcPlane />, t: "Transferts", d: "Aéroports (Enfidha, Tunis-Carthage, Monastir, Djerba), hôtels, gares et sites touristiques. Navettes régulières ou à la demande, accueil personnalisé." },
-  { i: <IcMap />, t: "Circuits & excursions", d: "Programmes d'une journée ou de plusieurs jours, guidés, adaptés aux groupes, familles et séminaires." },
-  { i: <IcBus />, t: "Location de véhicules", d: "Voitures, minibus et autocars avec chauffeur, à la journée, à la semaine ou pour un événement." },
-  { i: <IcHotel />, t: "Hôtels & réservations", d: "Sélection d'hôtels en Tunisie, gestion des dossiers et des réservations pour agences partenaires." },
-  { i: <IcHandshake />, t: "Partenariats agences", d: "Tarifs professionnels, facturation claire et suivi des mouvements pour les tour-opérateurs." },
-];
+import { services, VISUELS } from "./contenu";
+import { AppelAction, Etapes, Questions } from "./Blocs";
 
 export default function Services() {
   return (
     <>
-      <PageHero titre="Nos services" sous="Une offre complète pour vos déplacements et séjours en Tunisie." />
+      <PageHero titre="Nos services" sous="Des solutions adaptées à vos voyages, déplacements touristiques et programmes professionnels en Tunisie." image={VISUELS.transport} />
       <section className="pub-section">
-        <div className="pub-rows">
+        <header className="pub-head">
+          <span className="pub-eyebrow pub-eyebrow-dark">Voyager en toute sérénité</span>
+          <h2>Des prestations pensées pour votre séjour</h2>
+          <p>EURAFR TOURS vous accompagne de la préparation de votre itinéraire au suivi des prestations convenues. Découvrez nos domaines d'intervention et choisissez ceux qui correspondent à votre projet.</p>
+          <div className="pub-rule" />
+        </header>
+        <nav className="pub-service-nav" aria-label="Accès aux services">
+          {services.map((s) => <a key={s.id} href={`#${s.id}`}>{s.titre}</a>)}
+        </nav>
+        <div className="pub-service-list">
           {services.map((s, n) => (
-            <article key={s.t} className={`pub-row${n % 2 ? " inv" : ""}`}>
-              <div className="pub-ico pub-ico-big">{s.i}</div>
-              <div>
-                <h3>{s.t}</h3>
-                <p>{s.d}</p>
+            <article id={s.id} key={s.id} className={`pub-split pub-service-detail${n % 2 ? " pub-reverse" : ""}`}>
+              <figure className="pub-figure"><img src={s.image} alt={s.alt} loading="lazy" /></figure>
+              <div className="pub-split-copy">
+                <h2>{s.titre}</h2>
+                <p className="pub-lead">{s.court}</p>
+                <p>{s.description}</p>
+                <ul className="pub-checklist">{s.details.map((d) => <li key={d}>{d}</li>)}</ul>
+                <Link to="/contact" className="pub-text-link">Demander une proposition <span aria-hidden="true">→</span></Link>
               </div>
             </article>
           ))}
         </div>
-        <p style={{ textAlign: "center", marginTop: "2.5rem" }}>
-          <Link to="/contact" className="pub-btn">Demander un devis</Link>
-        </p>
       </section>
+      <Etapes />
+      <Questions />
+      <AppelAction titre="Préparez votre prochaine prestation" texte="Indiquez-nous vos dates, votre itinéraire, le nombre de voyageurs et les services qui vous intéressent. Nous étudierons votre demande." />
     </>
   );
 }

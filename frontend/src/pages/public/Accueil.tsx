@@ -1,109 +1,106 @@
 import { Link } from "react-router-dom";
-import { IcPlane, IcMap, IcBus, IcHotel, IcShield, IcClock, IcHandshake, IcStar } from "./icons";
-
-const services = [
-  { i: <IcPlane />, t: "Transferts", d: "Aéroports, hôtels et gares : accueil à l'arrivée, reconduite au départ, à l'heure." },
-  { i: <IcMap />, t: "Circuits & excursions", d: "Sahara, Carthage, Kairouan, Djerba… des programmes guidés, sur mesure." },
-  { i: <IcBus />, t: "Location avec chauffeur", d: "Voitures, minibus et autocars pour vos groupes, séminaires et événements." },
-  { i: <IcHotel />, t: "Hôtels & réservations", d: "Une sélection d'hôtels en Tunisie et une gestion rigoureuse de vos dossiers." },
-];
-
-const destinations = [
-  { k: "hammamet", t: "Hammamet", s: "Plages & thalasso" },
-  { k: "sahara", t: "Sahara", s: "Dunes & oasis" },
-  { k: "carthage", t: "Carthage & Sidi Bou Saïd", s: "Histoire & architecture" },
-  { k: "djerba", t: "Djerba", s: "Île & traditions" },
-  { k: "kairouan", t: "Kairouan", s: "Ville sainte" },
-];
+import { IcClock, IcShield, IcHandshake, IcStar } from "./icons";
+import { services, destinations, VISUELS } from "./contenu";
+import { AppelAction, Etapes } from "./Blocs";
+import DiaporamaAccueil from "./DiaporamaAccueil";
 
 const valeurs = [
-  { i: <IcClock />, t: "Ponctualité", d: "Chaque mouvement est planifié et suivi." },
-  { i: <IcShield />, t: "Sécurité", d: "Chauffeurs qualifiés, véhicules entretenus." },
-  { i: <IcHandshake />, t: "Partenariat", d: "Tarifs professionnels pour les agences." },
-  { i: <IcStar />, t: "Qualité de service", d: "Une équipe locale, réactive et attentive." },
+  { i: <IcClock />, t: "Ponctualité", d: "Des déplacements préparés autour de vos horaires, itinéraires et impératifs." },
+  { i: <IcShield />, t: "Sécurité", d: "Des chauffeurs qualifiés et des véhicules entretenus, pour voyager en toute sérénité." },
+  { i: <IcHandshake />, t: "Partenariat", d: "Une collaboration de proximité avec les agences, entreprises et voyageurs." },
+  { i: <IcStar />, t: "Qualité de service", d: "Une attention portée à chaque détail, du premier contact au suivi de votre dossier." },
 ];
 
 export default function Accueil() {
   return (
     <>
-      <section className="pub-hero">
-        <div className="pub-hero-in">
-          <span className="pub-eyebrow">Agence de voyages · Hammamet, Tunisie</span>
-          <h1>
-            Entre Europe et Afrique,<br />
-            <em>chaque voyage est une escale d'exception.</em>
-          </h1>
-          <p>
-            Transferts, circuits, location de véhicules et réservations hôtelières : EURAFR TOURS
-            conçoit et accompagne vos déplacements en Tunisie avec exigence et élégance.
-          </p>
-          <div className="pub-actions">
-            <Link to="/contact" className="pub-btn">Demander un devis</Link>
-            <Link to="/services" className="pub-btn pub-btn-light">Découvrir nos services</Link>
-          </div>
+      <DiaporamaAccueil />
+
+      <section className="pub-section pub-split" id="decouvrir">
+        <div className="pub-split-copy">
+          <span className="pub-eyebrow pub-eyebrow-dark">Bienvenue en Tunisie</span>
+          <h2>Votre voyage commence avec une équipe locale</h2>
+          <p className="pub-lead">De la lumière des médinas aux paysages du Sahara, la Tunisie se découvre au fil de rencontres, d'escales et d'expériences.</p>
+          <p>Basée à Hammamet, EURAFR TOURS accompagne les voyageurs, agences et entreprises dans l'organisation de leurs séjours. Nous réunissons les services essentiels pour faciliter vos déplacements : transport, hébergement, excursions et coordination des prestations.</p>
+          <p>Que vous prépariez un premier séjour, un circuit culturel ou l'accueil d'un groupe, notre approche privilégie l'écoute et des solutions adaptées à votre programme.</p>
+          <Link to="/a-propos" className="pub-text-link">En savoir plus sur notre agence <span aria-hidden="true">→</span></Link>
         </div>
-        <div className="pub-scroll" aria-hidden>↓</div>
+        <figure className="pub-figure">
+          <img src={VISUELS.excursion} alt="Oasis et dunes du sud de la Tunisie" loading="lazy" />
+          <figcaption>La Tunisie, des rivages méditerranéens aux portes du désert.</figcaption>
+        </figure>
+      </section>
+
+      <section className="pub-section pub-section-alt">
+        <header className="pub-head">
+          <span className="pub-eyebrow pub-eyebrow-dark">Nos savoir-faire</span>
+          <h2>Un service complet, de l'arrivée au départ</h2>
+          <p>Un même interlocuteur pour organiser les grandes étapes de votre séjour, selon vos besoins et les prestations convenues.</p>
+          <div className="pub-rule" />
+        </header>
+        <div className="pub-grid pub-service-grid">
+          {services.slice(0, 4).map((s) => (
+            <article key={s.id} className="pub-card pub-photo-card">
+              <img src={s.image} alt={s.alt} loading="lazy" />
+              <div className="pub-card-body">
+                <h3>{s.titre}</h3>
+                <p>{s.court}</p>
+                <Link to={`/services#${s.id}`} className="pub-text-link">Découvrir le service <span aria-hidden="true">→</span></Link>
+              </div>
+            </article>
+          ))}
+        </div>
+        <div className="pub-center"><Link to="/services" className="pub-btn">Voir tous nos services</Link></div>
       </section>
 
       <section className="pub-section">
         <header className="pub-head">
-          <span className="pub-eyebrow pub-eyebrow-dark">Nos savoir-faire</span>
-          <h2>Un service complet, de l'arrivée au départ</h2>
+          <span className="pub-eyebrow pub-eyebrow-dark">Destinations</span>
+          <h2>La Tunisie, sous tous ses visages</h2>
+          <p>Du nord au sud, inspirez-vous de ces destinations pour créer un séjour à votre image, entre culture, nature et mer.</p>
           <div className="pub-rule" />
         </header>
-        <div className="pub-grid">
-          {services.map((s) => (
-            <article key={s.t} className="pub-card">
-              <div className="pub-ico">{s.i}</div>
-              <h3>{s.t}</h3>
-              <p>{s.d}</p>
+        <div className="pub-dest pub-dest-rich">
+          {destinations.map((d) => (
+            <article key={d.k} className="pub-destination">
+              <div className="pub-destination-photo" style={{ backgroundImage: `linear-gradient(180deg, transparent 35%, rgba(8,20,38,.82)), url(/images/dest-${d.k}.jpg), url(/images/dest-${d.k}.svg)` }}>
+                <span>{d.s}</span>
+                <h3>{d.t}</h3>
+              </div>
+              <div className="pub-card-body">
+                <p>{d.d}</p>
+                <Link to="/contact" className="pub-text-link">Préparer une visite <span aria-hidden="true">→</span></Link>
+              </div>
             </article>
           ))}
         </div>
       </section>
 
       <section className="pub-section pub-section-alt">
-        <header className="pub-head">
-          <span className="pub-eyebrow pub-eyebrow-dark">Destinations</span>
-          <h2>La Tunisie, sous tous ses visages</h2>
-          <div className="pub-rule" />
-        </header>
-        <div className="pub-dest">
-          {destinations.map((d) => (
-            <Link to="/contact" key={d.k} className="pub-dest-card" style={{
-              backgroundImage: `linear-gradient(180deg, rgba(8,20,38,0) 30%, rgba(8,20,38,.92)), url(/images/dest-${d.k}.jpg), url(/images/dest-${d.k}.svg)`,
-            }}>
-              <span>{d.s}</span>
-              <strong>{d.t}</strong>
-            </Link>
-          ))}
+        <div className="pub-split pub-inner-split">
+          <figure className="pub-figure"><img src={VISUELS.conseil} alt="Équipe de tourisme préparant un programme de voyage, illustration" loading="lazy" /></figure>
+          <div className="pub-split-copy">
+            <span className="pub-eyebrow pub-eyebrow-dark">Agences et professionnels</span>
+            <h2>Un partenaire pour vos programmes en Tunisie</h2>
+            <p>Vous organisez des circuits, des séjours de groupe, des événements ou des voyages d'affaires ? Nous étudions vos besoins en transport, hébergement et coordination pour vous aider à préparer vos prestations sur place.</p>
+            <p>Chaque demande est examinée selon son calendrier, ses étapes et les besoins des participants. Notre équipe vous accompagne dans les échanges liés à la préparation et au suivi du dossier.</p>
+            <Link to="/services#partenariats" className="pub-text-link">Découvrir nos partenariats <span aria-hidden="true">→</span></Link>
+          </div>
         </div>
       </section>
 
       <section className="pub-section">
         <header className="pub-head">
-          <span className="pub-eyebrow pub-eyebrow-dark">Nos engagements</span>
-          <h2>Pourquoi choisir EURAFR TOURS</h2>
-          <div className="pub-rule" />
+          <span className="pub-eyebrow pub-eyebrow-dark">Nos engagements</span><h2>Pourquoi choisir EURAFR TOURS</h2><div className="pub-rule" />
         </header>
         <div className="pub-values">
           {valeurs.map((v) => (
-            <div key={v.t} className="pub-value">
-              <div className="pub-ico pub-ico-gold">{v.i}</div>
-              <h3>{v.t}</h3>
-              <p>{v.d}</p>
-            </div>
+            <div key={v.t} className="pub-value"><div className="pub-ico pub-ico-gold">{v.i}</div><h3>{v.t}</h3><p>{v.d}</p></div>
           ))}
         </div>
       </section>
-
-      <section className="pub-cta">
-        <div className="pub-cta-in">
-          <h2>Un projet de voyage ou de transport ?</h2>
-          <p>Parlez-nous de vos dates, de votre groupe et de vos envies. Nous vous répondons rapidement.</p>
-          <Link to="/contact" className="pub-btn">Nous contacter</Link>
-        </div>
-      </section>
+      <Etapes />
+      <AppelAction />
     </>
   );
 }
