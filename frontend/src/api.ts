@@ -84,6 +84,18 @@ export function pdfUrlDossierHotel(dossierId: number) {
   return `${API_URL}/dossiers-hotels/${dossierId}/pdf?access_token=${encodeURIComponent(token || "")}`;
 }
 
+/** Télécharge un fichier protégé : le jeton passe dans l'en-tête, pas dans l'URL. */
+export async function telechargerFichier(path: string, nom: string) {
+  const res = await fetch(`${API_URL}${path}`, { headers: { Authorization: `Bearer ${getToken()}` } });
+  if (res.status === 401) onNonAutorise?.();
+  if (!res.ok) throw new Error("Le téléchargement a échoué.");
+  const lien = document.createElement("a");
+  lien.href = URL.createObjectURL(await res.blob());
+  lien.download = nom;
+  lien.click();
+  setTimeout(() => URL.revokeObjectURL(lien.href), 1000);
+}
+
 /** URL du WebSocket de la messagerie interne, avec le jeton d'accès en paramètre
  * (une connexion WebSocket ne peut pas transmettre d'en-tête Authorization). */
 export function messagerieWsUrl() {

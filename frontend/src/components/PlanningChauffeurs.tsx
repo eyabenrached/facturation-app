@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { api } from "../api";
+import { api, telechargerFichier } from "../api";
 
 type Case = { navettes: number; locations: number };
 type Planning = {
@@ -37,6 +37,16 @@ export default function PlanningChauffeurs() {
     }
   }
 
+  async function exporterPdf() {
+    setErreur("");
+    if (!du || !au) return setErreur("Choisissez les deux dates.");
+    try {
+      await telechargerFichier(`/chauffeurs/planning/pdf?du=${du}&au=${au}`, `planning-chauffeurs-${du}-${au}.pdf`);
+    } catch (e) {
+      setErreur((e as Error).message);
+    }
+  }
+
   useEffect(() => {
     afficher();
   }, []);
@@ -49,6 +59,7 @@ export default function PlanningChauffeurs() {
         <label>Du <input type="date" value={du} onChange={(e) => setDu(e.target.value)} /></label>
         <label>Au <input type="date" value={au} onChange={(e) => setAu(e.target.value)} /></label>
         <button className="btn" onClick={afficher}>Afficher</button>
+        <button className="btn secondary" onClick={exporterPdf}>Télécharger PDF</button>
         <span style={{ marginLeft: "auto", fontSize: "0.85rem" }}>
           <b style={badge("var(--info-soft)")}>N</b> Navette &nbsp; <b style={badge("var(--gold-soft)")}>L</b> Location
         </span>

@@ -1,6 +1,12 @@
+import io
 from datetime import date, timedelta
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Response
+from reportlab.lib import colors
+from reportlab.lib.pagesizes import A4, landscape
+from reportlab.lib.styles import getSampleStyleSheet
+from reportlab.lib.units import mm
+from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
@@ -82,6 +88,68 @@ def planning_chauffeurs(du: date, au: date, db: Session = Depends(get_db)):
         "jours": [(du + timedelta(days=i)).isoformat() for i in range((au - du).days + 1)],
         "chauffeurs": [{"id": c.id, "nom": c.nom, "prenom": c.prenom, "jours": stats[c.id]} for c in chauffeurs],
     }
+
+
+@router.get("/planning/pdf", dependencies=[Depends(exiger_utilisateur_connecte)])
+def planning_chauffeurs_pdf(du: date, au: date, db: Session = Depends(get_db)):
+    """Même planning que /planning, en PDF A4 paysage (14 jours par tableau)."""
+    data = planning_chauffeurs(du, au, db)
+    styles = getSampleStyleSheet()
+    contenu = [
+        Paragraph("EURAFR TOURS - Planning des chauffeurs", styles["Title"]),
+        Paragraph(f"Du {du:%d/%m/%Y} au {au:%d/%m/%Y} (N = navette, L = location)", styles["Normal"]),
+        Spacer(1, 5 * mm),
+    ]
+
+    def nb(c):
+        return c["navettes"] + c["locations"] if c else 0
+
+    def case(c):
+        if not c:
+            return "-"
+        detail = " ".join(f"{c[k]}{lettre}" for k, lettre in (("navettes", "N"), ("locations", "L")) if c[k])
+        return f"{nb(c)}\n{detail}"
+
+    jours, chauffeurs = data["jours"], data["chauffeurs"]
+    if not chauffeurs:
+        contenu.append(Paragraph("Aucun chauffeur n'a de mouvement sur cette période.", styles["Normal"]))
+
+    for debut in range(0, len(jours) if chauffeurs else 0, 14):
+        bloc = jours[debut:debut + 14]
+        lignes = [["Chauffeur"] + [f"{j[8:]}/{j[5:7]}" for j in bloc] + ["Total*"]]
+        for c in chauffeurs:
+            nom = Paragraph(f"{c['nom']} {c['prenom']}".replace("&", "&amp;").replace("<", "&lt;"), styles["BodyText"])
+            total = sum(nb(x) for x in c["jours"].values())
+            lignes.append([nom] + [case(c["jours"].get(j)) for j in bloc] + [total])
+        lignes.append(
+            ["Total par jour"]
+            + [sum(nb(c["jours"].get(j)) for c in chauffeurs) for j in bloc]
+            + [sum(nb(x) for c in chauffeurs for x in c["jours"].values())]
+        )
+        table = Table(lignes, colWidths=[48 * mm] + [14.5 * mm] * len(bloc) + [16 * mm], repeatRows=1)
+        table.setStyle(TableStyle([
+            ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#173A6A")),
+            ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+            ("BACKGROUND", (0, -1), (-1, -1), colors.HexColor("#FAF1DA")),
+            ("FONTNAME", (0, -1), (-1, -1), "Helvetica-Bold"),
+            ("FONTSIZE", (0, 0), (-1, -1), 8),
+            ("GRID", (0, 0), (-1, -1), 0.4, colors.HexColor("#CBD3DF")),
+            ("ALIGN", (1, 0), (-1, -1), "CENTER"),
+            ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+        ]))
+        contenu += [table, Spacer(1, 6 * mm)]
+
+    if chauffeurs:
+        contenu.append(Paragraph("* Total sur toute la période.", styles["Normal"]))
+    tampon = io.BytesIO()
+    SimpleDocTemplate(
+        tampon, pagesize=landscape(A4), leftMargin=10 * mm, rightMargin=10 * mm, topMargin=10 * mm, bottomMargin=10 * mm
+    ).build(contenu)
+    return Response(
+        tampon.getvalue(),
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="planning-chauffeurs-{du}-{au}.pdf"'},
+    )
 
 
 @router.post("/", response_model=schemas.ChauffeurOut, status_code=201, dependencies=[Depends(exiger_utilisateur_connecte)])
