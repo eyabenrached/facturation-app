@@ -3,6 +3,7 @@ import { api } from "../api";
 import { Chauffeur } from "../types";
 import { DataTable } from "../components/DataTable";
 import { Modal } from "../components/Modal";
+import PlanningChauffeurs from "../components/PlanningChauffeurs";
 import { useAuth } from "../auth/AuthContext";
 
 const VIDE: Omit<Chauffeur, "id"> = {
@@ -25,6 +26,7 @@ export default function Chauffeurs() {
   const [enEdition, setEnEdition] = useState<Chauffeur | null>(null);
   const [form, setForm] = useState(VIDE);
   const [erreur, setErreur] = useState("");
+  const [onglet, setOnglet] = useState<"liste" | "planning">("liste");
 
   async function charger() {
     const params = new URLSearchParams();
@@ -84,6 +86,13 @@ export default function Chauffeurs() {
       </div>
 
       <div className="toolbar">
+        <button className={onglet === "liste" ? "btn" : "btn secondary"} onClick={() => setOnglet("liste")}>Liste</button>
+        <button className={onglet === "planning" ? "btn" : "btn secondary"} onClick={() => setOnglet("planning")}>Planning par période</button>
+      </div>
+
+      {onglet === "planning" ? <PlanningChauffeurs /> : (
+      <>
+      <div className="toolbar">
         <input
           placeholder="Recherche nom / prénom / CIN"
           value={recherche}
@@ -127,6 +136,9 @@ export default function Chauffeurs() {
           },
         ]}
       />
+
+      </>
+      )}
 
       {modalOuvert && (
         <Modal title={enEdition ? "Modifier le chauffeur" : "Ajouter un chauffeur"} onClose={() => setModalOuvert(false)}>

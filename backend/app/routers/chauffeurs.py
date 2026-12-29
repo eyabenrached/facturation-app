@@ -1,6 +1,7 @@
-from datetime import date
+from datetime import date, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from .. import models, schemas
@@ -48,6 +49,39 @@ def liste_chauffeurs(
             | (models.Chauffeur.cin.ilike(like))
         )
     return q.order_by(models.Chauffeur.nom).all()
+
+
+@router.get("/planning", dependencies=[Depends(exiger_utilisateur_connecte)])
+def planning_chauffeurs(du: date, au: date, db: Session = Depends(get_db)):
+    """Nombre de navettes et de locations par chauffeur et par jour, entre du et au inclus."""
+    if au < du:
+        raise HTTPException(400, "La date de fin doit être après la date de début.")
+    if (au - du).days > 61:
+        raise HTTPException(400, "La période est limitée à 62 jours.")
+
+    stats: dict[int, dict[str, dict[str, int]]] = {}
+    for cle, modele in (("navettes", models.Mouvement), ("locations", models.MouvementLocation)):
+        lignes = (
+            db.query(modele.chauffeur_id, modele.date, func.count(modele.id))
+            .filter(modele.chauffeur_id.isnot(None), modele.date >= du, modele.date <= au)
+            .group_by(modele.chauffeur_id, modele.date)
+            .all()
+        )
+        for chauffeur_id, jour, nb in lignes:
+            case = stats.setdefault(chauffeur_id, {}).setdefault(jour.isoformat(), {"navettes": 0, "locations": 0})
+            case[cle] = nb
+
+    # Les chauffeurs désactivés depuis restent visibles s'ils ont travaillé sur la période.
+    chauffeurs = (
+        db.query(models.Chauffeur)
+        .filter(models.Chauffeur.id.in_(list(stats)))
+        .order_by(models.Chauffeur.nom, models.Chauffeur.prenom)
+        .all()
+    )
+    return {
+        "jours": [(du + timedelta(days=i)).isoformat() for i in range((au - du).days + 1)],
+        "chauffeurs": [{"id": c.id, "nom": c.nom, "prenom": c.prenom, "jours": stats[c.id]} for c in chauffeurs],
+    }
 
 
 @router.post("/", response_model=schemas.ChauffeurOut, status_code=201, dependencies=[Depends(exiger_utilisateur_connecte)])
